@@ -123,6 +123,8 @@ Content-Type: application/json
   "quantity": 50,
   "unit": "servings",
   "preparationTime": "2025-01-12T10:00:00Z",
+  "pickupAvailableFrom": "2025-01-12T11:00:00Z",
+  "pickupAvailableUntil": "2025-01-12T12:00:00Z",
   "latitude": 17.6868,
   "longitude": 83.2185,
   "address": "Beach Road, Visakhapatnam, Andhra Pradesh",
@@ -130,6 +132,11 @@ Content-Type: application/json
   "specialInstructions": "Keep refrigerated. Contains nuts."
 }
 ```
+
+`pickupAvailableFrom` and `pickupAvailableUntil` are optional ISO date-time
+fields. Provide both or leave both out. When provided, the start must not be in
+the past, the end must be after the start and no later than the food expiry,
+and NGOs can claim the donation only while the pickup window is active.
 
 **Success Response (201 Created):**
 ```json

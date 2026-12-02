@@ -2,6 +2,7 @@
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import NGODashboard from '../../pages/dashboard/NGODashboard';
 import { getMyDonations, claimDonation } from '../../services/api';
+import { socketService } from '../../services/socket';
 
 vi.mock('react-router-dom', () => ({
     Link: ({ to, children }: any) => <a href={to}>{children}</a>,
@@ -21,7 +22,7 @@ vi.mock('react-leaflet', () => ({
     TileLayer: () => <div />,
     Marker: () => <div />,
     Polyline: () => <div />,
-    useMap: () => ({ flyTo: vi.fn() }),
+    useMap: () => ({ flyTo: vi.fn(), getZoom: () => 15 }),
 }));
 
 describe('ClaimDonation UI Flows', () => {
@@ -91,5 +92,40 @@ describe('ClaimDonation UI Flows', () => {
             // The status badges output are mapped out to the `CLAIMED` status array
             expect(screen.getByText('claimed')).toBeInTheDocument();
         });
+    });
+
+    it('opens Google Maps directions from the live volunteer location to the pickup coordinates', async () => {
+            const claimedDonation = {
+                id: 'don-live',
+                name: 'Claimed meal',
+                foodType: 'cooked',
+                status: 'CLAIMED',
+                quantity: 3,
+                unit: 'kg',
+                donorName: 'Community Kitchen',
+                location: { lat: 12.2958, lng: 76.6394, address: 'Mysore pickup point' },
+                preparationTime: new Date().toISOString(),
+                expiryTime: new Date(Date.now() + 3600000).toISOString(),
+                pickupAvailableFrom: new Date(Date.now() - 60000).toISOString(),
+                pickupAvailableUntil: new Date(Date.now() + 1800000).toISOString(),
+            };
+            (getMyDonations as any).mockResolvedValue([claimedDonation]);
+            (socketService.onVolunteerLocation as any).mockImplementation(
+                (_donationId: string, callback: (location: { lat: number; lng: number; timestamp: string }) => void) => {
+                    callback({ lat: 12.3001, lng: 76.645, timestamp: new Date().toISOString() });
+                    return vi.fn();
+                },
+            );
+
+            render(<NGODashboard />);
+            fireEvent.click(await screen.findByRole('button', { name: /track volunteer/i }));
+
+            expect(screen.getByText(/pickupWindow:/)).toBeInTheDocument();
+            const directions = await screen.findByRole('link', { name: 'directionsFromLiveLocation' });
+            const url = new URL(directions.getAttribute('href')!);
+            expect(url.origin).toBe('https://www.google.com');
+            expect(url.searchParams.get('origin')).toBe('12.3001,76.645');
+            expect(url.searchParams.get('destination')).toBe('12.2958,76.6394');
+            expect(url.searchParams.get('travelmode')).toBe('driving');
     });
 });

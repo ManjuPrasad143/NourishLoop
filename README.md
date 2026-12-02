@@ -456,7 +456,7 @@ Vite reads variables with `VITE_*` prefix.
 
 | Variable | Default | Required | Description |
 |----------|---------|----------|-------------|
-| `VITE_API_URL` | `http://localhost:3000`| Prod only | Point to Render URL |
+| `VITE_API_URL` | `http://localhost:3000`| Prod only | Set to the public API origin for the deployed frontend. Configure the API's `FRONTEND_URL` to allow the deployed frontend origin. |
 
 ---
 

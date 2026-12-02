@@ -64,6 +64,12 @@ export class Donation {
   @Column({ nullable: true })
   specialInstructions: string;
 
+  @Column({ type: 'timestamp', nullable: true })
+  pickupAvailableFrom: Date | null;
+
+  @Column({ type: 'timestamp', nullable: true })
+  pickupAvailableUntil: Date | null;
+
   @Column({
     type: 'enum',
     enum: DonationStatus,

@@ -108,6 +108,37 @@ export class DonationsService {
       throw new BadRequestException('Preparation time cannot be in the future');
     }
 
+    const pickupStart = createDonationDto.pickupAvailableFrom
+      ? new Date(createDonationDto.pickupAvailableFrom)
+      : null;
+    const pickupEnd = createDonationDto.pickupAvailableUntil
+      ? new Date(createDonationDto.pickupAvailableUntil)
+      : null;
+
+    if (Boolean(pickupStart) !== Boolean(pickupEnd)) {
+      throw new BadRequestException(
+        'Provide both pickup availability start and end times, or leave both empty.',
+      );
+    }
+
+    if (pickupStart && pickupEnd) {
+      if (pickupStart < now) {
+        throw new BadRequestException(
+          'Pickup availability cannot start in the past.',
+        );
+      }
+      if (pickupEnd <= pickupStart) {
+        throw new BadRequestException(
+          'Pickup availability end must be after its start.',
+        );
+      }
+      if (pickupEnd > expiryDate) {
+        throw new BadRequestException(
+          'Pickup availability cannot end after the food safety expiry time.',
+        );
+      }
+    }
+
     // 3. Define high-risk food types and their safe consumption windows
     const highRiskFoodTypes = ['cooked', 'dairy', 'meat', 'poultry', 'seafood'];
     const foodTypeLower = createDonationDto.foodType.toLowerCase();
@@ -376,6 +407,24 @@ export class DonationsService {
         if (!user.isVerified) {
           throw new BadRequestException(
             'Your NGO account is not yet verified. Please wait for admin approval before claiming donations.',
+          );
+        }
+
+        const now = new Date();
+        if (
+          donation.pickupAvailableFrom &&
+          new Date(donation.pickupAvailableFrom) > now
+        ) {
+          throw new BadRequestException(
+            'This donation is not available for pickup yet.',
+          );
+        }
+        if (
+          donation.pickupAvailableUntil &&
+          new Date(donation.pickupAvailableUntil) <= now
+        ) {
+          throw new BadRequestException(
+            'The pickup availability window for this donation has ended.',
           );
         }
 

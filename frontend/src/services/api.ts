@@ -62,6 +62,8 @@ export interface Donation {
   };
   preparationTime: Date;
   expiryTime: Date;
+  pickupAvailableFrom?: Date;
+  pickupAvailableUntil?: Date;
   createdAt: Date;
   status: DonationStatus;
   claimedById?: string;
@@ -210,6 +212,8 @@ export interface RawDonation {
   foodType?: string;
   expiryTime?: string | Date;
   preparationTime?: string | Date;
+  pickupAvailableFrom?: string | Date;
+  pickupAvailableUntil?: string | Date;
   createdAt?: string | Date;
   deliveredAt?: string | Date;
   imageUrls?: string | string[];
@@ -256,6 +260,12 @@ const normalizeDonations = (rawList: RawDonation[]): Donation[] =>
     preparationTime: item.preparationTime
       ? new Date(item.preparationTime)
       : new Date(),
+    pickupAvailableFrom: item.pickupAvailableFrom
+      ? new Date(item.pickupAvailableFrom)
+      : undefined,
+    pickupAvailableUntil: item.pickupAvailableUntil
+      ? new Date(item.pickupAvailableUntil)
+      : undefined,
     createdAt: item.createdAt ? new Date(item.createdAt) : new Date(),
     deliveredAt: item.deliveredAt ? new Date(item.deliveredAt) : undefined,
     imageUrls: Array.isArray(item.imageUrls)
@@ -312,6 +322,8 @@ export interface CreateDonationPayload {
   address?: string;
   preparationTime: Date | string;
   expiryTime: Date | string;
+  pickupAvailableFrom?: Date | string;
+  pickupAvailableUntil?: Date | string;
   donorId?: string;
   donorName?: string;
   donorTrustScore?: number;
@@ -336,6 +348,12 @@ export const createDonation = async (data: CreateDonationPayload, images: File[]
 
   formData.append('preparationTime', toISO(data.preparationTime));
   formData.append('expiryTime', toISO(data.expiryTime));
+  if (data.pickupAvailableFrom) {
+    formData.append('pickupAvailableFrom', toISO(data.pickupAvailableFrom));
+  }
+  if (data.pickupAvailableUntil) {
+    formData.append('pickupAvailableUntil', toISO(data.pickupAvailableUntil));
+  }
 
   if (data.donorId !== undefined && data.donorId !== null) {
     formData.append('donorId', String(data.donorId));

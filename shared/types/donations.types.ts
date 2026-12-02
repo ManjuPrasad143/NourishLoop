@@ -18,6 +18,8 @@ export interface FoodListing {
   unit: string;
   preparationTime: Date;
   expiryTime: Date;
+  pickupAvailableFrom?: Date;
+  pickupAvailableUntil?: Date;
   location: Location;
   imageUrl?: string;
   specialInstructions?: string;

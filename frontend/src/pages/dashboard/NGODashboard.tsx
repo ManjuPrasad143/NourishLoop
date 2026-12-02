@@ -32,7 +32,10 @@ const pickupIcon = new L.DivIcon({
   iconAnchor: [7, 7],
 })
 
-function getDirectionsUrl(location: Donation['location']) {
+function getDirectionsUrl(
+  location: Donation['location'],
+  origin?: { lat: number; lng: number } | null,
+) {
   const hasCoordinates =
     Number.isFinite(location?.lat) &&
     Number.isFinite(location?.lng) &&
@@ -42,9 +45,37 @@ function getDirectionsUrl(location: Donation['location']) {
     : location?.address && location.address !== 'Unknown Location'
       ? location.address
       : null
-  return destination
-    ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`
-    : null
+  if (!destination) return null
+
+  const params = new URLSearchParams({ api: '1', destination })
+  if (
+    origin &&
+    Number.isFinite(origin.lat) &&
+    Number.isFinite(origin.lng)
+  ) {
+    params.set('origin', `${origin.lat},${origin.lng}`)
+  }
+  params.set('travelmode', 'driving')
+  return `https://www.google.com/maps/dir/?${params.toString()}`
+}
+
+function formatPickupWindow(donation: Donation) {
+  if (!donation.pickupAvailableFrom || !donation.pickupAvailableUntil) return null
+  const from = new Date(donation.pickupAvailableFrom)
+  const until = new Date(donation.pickupAvailableUntil)
+  if (!Number.isFinite(from.getTime()) || !Number.isFinite(until.getTime())) return null
+  return `${from.toLocaleString()} – ${until.toLocaleString()}`
+}
+
+function getPickupWindowStatus(donation: Donation) {
+  const now = Date.now()
+  if (donation.pickupAvailableFrom && new Date(donation.pickupAvailableFrom).getTime() > now) {
+    return 'pickupNotStarted'
+  }
+  if (donation.pickupAvailableUntil && new Date(donation.pickupAvailableUntil).getTime() <= now) {
+    return 'pickupWindowEnded'
+  }
+  return null
 }
 
 function getPickupLocation(location?: Donation['location']) {
@@ -166,6 +197,12 @@ export default function NGODashboard() {
   const deliveredCount = donations.filter((d) => d.status === 'DELIVERED').length
   const selectedDonationDirectionsUrl = selectedDonation
     ? getDirectionsUrl(selectedDonation.location)
+    : null
+  const selectedPickupWindowStatus = selectedDonation
+    ? getPickupWindowStatus(selectedDonation)
+    : null
+  const trackingDirectionsUrl = trackingDonation && volunteerPos
+    ? getDirectionsUrl(trackingDonation.location, volunteerPos)
     : null
 
   const getTimeRemaining = (expiryTime: Date) => {
@@ -376,6 +413,12 @@ export default function NGODashboard() {
                       <p className="text-sm text-gray-500 dark:text-slate-500">
                         {donation.quantity} {donation.unit} • {donation.donorName}
                       </p>
+                      {formatPickupWindow(donation) && (
+                        <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">
+                          <Clock className="mr-1 inline h-3 w-3" />
+                          {t('pickupWindow')}: {formatPickupWindow(donation)}
+                        </p>
+                      )}
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500 dark:text-slate-400">
                         <span className="inline-flex items-center gap-1">
                           <MapPin className="h-3 w-3 shrink-0" />
@@ -444,6 +487,12 @@ export default function NGODashboard() {
                       <p className="text-sm text-gray-500 dark:text-slate-500">
                         {donation.quantity} {donation.unit} • {donation.donorName}
                       </p>
+                      {formatPickupWindow(donation) && (
+                        <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">
+                          <Clock className="mr-1 inline h-3 w-3" />
+                          {t('pickupWindow')}: {formatPickupWindow(donation)}
+                        </p>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
@@ -605,6 +654,12 @@ export default function NGODashboard() {
                   <Clock className="w-4 h-4" />
                   <span>{t('prepared', { time: new Date(selectedDonation.preparationTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })}</span>
                 </div>
+                {formatPickupWindow(selectedDonation) && (
+                  <div className="flex items-start gap-2 text-sm text-gray-500 dark:text-slate-400">
+                    <Clock className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{t('pickupWindow')}: {formatPickupWindow(selectedDonation)}</span>
+                  </div>
+                )}
               </div>
 
               {/* Action Button */}
@@ -612,6 +667,10 @@ export default function NGODashboard() {
                 {!user.isVerified ? (
                   <div className="text-center p-3 bg-amber-500/10 text-amber-400 rounded-lg text-sm font-medium border border-amber-500/20">
                     ⏳ {t('verificationPending')} - {t('verificationPendingDesc') || 'You cannot claim donations until your account is verified.'}
+                  </div>
+                ) : selectedDonation.status === 'AVAILABLE' && selectedPickupWindowStatus ? (
+                  <div className="text-center p-3 bg-amber-500/10 text-amber-400 rounded-lg text-sm font-medium border border-amber-500/20">
+                    {t(selectedPickupWindowStatus)}
                   </div>
                 ) : selectedDonation.status === 'AVAILABLE' ? (
                   <button
@@ -751,6 +810,17 @@ export default function NGODashboard() {
                 <p className="text-xs text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">Pickup Location</p>
                 <p className="text-sm text-gray-700 dark:text-slate-300">📍 {trackingDonation.location?.address || 'Unknown'}</p>
               </div>
+              {trackingDirectionsUrl && (
+                <a
+                  className="mt-3 inline-flex items-center gap-2 text-sm text-emerald-600 dark:text-emerald-400 hover:underline"
+                  href={trackingDirectionsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <Navigation2 className="h-4 w-4" />
+                  {t('directionsFromLiveLocation')}
+                </a>
+              )}
             </div>
           </div>
         </div>

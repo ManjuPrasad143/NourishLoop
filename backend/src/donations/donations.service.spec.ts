@@ -128,10 +128,67 @@ describe('DonationsService Unit Tests', () => {
       const result = await service.create(dto as any, 'donor1');
       expect(result.status).toBe(DonationStatus.AVAILABLE);
     });
+
+    it('should reject a pickup window that ends after food expiry', async () => {
+      const expiryTime = new Date(Date.now() + 4 * 60 * 60 * 1000);
+      const dto = {
+        name: 'Bread',
+        foodType: 'bakery',
+        quantity: 10,
+        preparationTime: new Date().toISOString(),
+        expiryTime: expiryTime.toISOString(),
+        pickupAvailableFrom: new Date(
+          Date.now() + 60 * 60 * 1000,
+        ).toISOString(),
+        pickupAvailableUntil: new Date(
+          expiryTime.getTime() + 60 * 1000,
+        ).toISOString(),
+      };
+
+      await expect(service.create(dto as any, 'donor1')).rejects.toThrow(
+        /cannot end after the food safety expiry time/,
+      );
+    });
+
+    it('should reject an incomplete pickup window', async () => {
+      const dto = {
+        name: 'Bread',
+        foodType: 'bakery',
+        quantity: 10,
+        preparationTime: new Date().toISOString(),
+        expiryTime: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        pickupAvailableFrom: new Date(
+          Date.now() + 60 * 60 * 1000,
+        ).toISOString(),
+      };
+
+      await expect(service.create(dto as any, 'donor1')).rejects.toThrow(
+        /Provide both pickup availability start and end times/,
+      );
+    });
   });
 
   // --- TEST SUITE 2: NGO CLAIMING & CAPACITY ---
   describe('claim (Capacity Logic)', () => {
+    it('should prevent claims before the pickup window starts', async () => {
+      mockEntityManager.findOne
+        .mockResolvedValueOnce({
+          id: 'd1',
+          status: DonationStatus.AVAILABLE,
+          expiryTime: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          pickupAvailableFrom: new Date(Date.now() + 60 * 60 * 1000),
+        })
+        .mockResolvedValueOnce({
+          id: 'ngo1',
+          role: UserRole.NGO,
+          isVerified: true,
+        });
+
+      await expect(service.claim('d1', {} as any, 'ngo1')).rejects.toThrow(
+        /not available for pickup yet/,
+      );
+    });
+
     it('should fail if user is NOT an NGO', async () => {
       mockEntityManager.findOne
         .mockResolvedValueOnce({ id: 'd1', status: DonationStatus.AVAILABLE })

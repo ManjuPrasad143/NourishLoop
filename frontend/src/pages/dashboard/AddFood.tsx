@@ -66,6 +66,8 @@ export default function AddFood() {
         keptCovered: false,
         containerClean: false,
         preparationTime: toLocalDateTime(new Date()),
+        pickupAvailableFrom: '',
+        pickupAvailableUntil: '',
     })
 
     const user = JSON.parse(localStorage.getItem('user') || '{}')
@@ -218,9 +220,43 @@ export default function AddFood() {
 
     const timeStatus = getRemainingTime()
 
+    const getPickupAvailabilityError = () => {
+        const { pickupAvailableFrom, pickupAvailableUntil } = formData
+        if (!pickupAvailableFrom && !pickupAvailableUntil) return null
+        if (!pickupAvailableFrom || !pickupAvailableUntil) {
+            return t('pickupAvailabilityBothRequired')
+        }
+
+        const pickupStart = new Date(pickupAvailableFrom)
+        const pickupEnd = new Date(pickupAvailableUntil)
+        if (!Number.isFinite(pickupStart.getTime()) || !Number.isFinite(pickupEnd.getTime())) {
+            return t('invalidPickupAvailability')
+        }
+        if (pickupStart < new Date()) return t('pickupAvailabilityStartPast')
+        if (pickupEnd <= pickupStart) return t('pickupAvailabilityEndBeforeStart')
+
+        if (selectedFoodType) {
+            const prepTime = formData.preparationTime
+                ? new Date(formData.preparationTime)
+                : new Date()
+            const expiryTime = new Date(
+                prepTime.getTime() + selectedFoodType.expiryHours * 60 * 60 * 1000,
+            )
+            if (pickupEnd > expiryTime) return t('pickupAvailabilityBeyondExpiry')
+        }
+        return null
+    }
+
+    const pickupAvailabilityError = getPickupAvailabilityError()
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
         setError(null)
+
+        if (pickupAvailabilityError) {
+            setError(pickupAvailabilityError)
+            return
+        }
 
         const currentTimeStatus = getRemainingTime()
 
@@ -283,6 +319,12 @@ export default function AddFood() {
                 },
                 preparationTime: prepTime,
                 expiryTime: expiryTime,
+                pickupAvailableFrom: formData.pickupAvailableFrom
+                    ? new Date(formData.pickupAvailableFrom)
+                    : undefined,
+                pickupAvailableUntil: formData.pickupAvailableUntil
+                    ? new Date(formData.pickupAvailableUntil)
+                    : undefined,
             };
 
             // Call API with payload and images
@@ -311,7 +353,8 @@ export default function AddFood() {
         !timeStatus.expired &&
         !timeStatus.invalidTime &&
         !timeStatus.insufficientWindow &&
-        !timeStatus.futureTime
+        !timeStatus.futureTime &&
+        !pickupAvailabilityError
     const preparationIssue = timeStatus?.invalidTime
         ? t('invalidPreparationTime')
         : timeStatus?.futureTime
@@ -453,6 +496,43 @@ export default function AddFood() {
                                 {t('minimumSafeWindow', { hours: timeStatus.minimumRemainingHours })}
                             </p>
                         </div>
+                    )}
+                </div>
+
+                {/* Optional Pickup Availability */}
+                <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
+                    <div>
+                        <h2 className="text-sm font-medium text-gray-700 dark:text-slate-200">
+                            {t('pickupAvailability')} <span className="text-gray-400 dark:text-slate-500">({t('optional')})</span>
+                        </h2>
+                        <p className="mt-1 text-xs text-gray-500 dark:text-slate-500">{t('pickupAvailabilityHint')}</p>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <label className="block text-sm text-gray-500 dark:text-slate-400">
+                            {t('pickupAvailableFrom')}
+                            <input
+                                type="datetime-local"
+                                name="pickupAvailableFrom"
+                                value={formData.pickupAvailableFrom}
+                                onChange={handleChange}
+                                step={60}
+                                className="mt-2 w-full bg-gray-50 dark:bg-slate-950 border border-gray-200 dark:border-slate-800 rounded-lg px-4 py-3 text-gray-900 dark:text-white focus:border-emerald-500 focus:outline-none"
+                            />
+                        </label>
+                        <label className="block text-sm text-gray-500 dark:text-slate-400">
+                            {t('pickupAvailableUntil')}
+                            <input
+                                type="datetime-local"
+                                name="pickupAvailableUntil"
+                                value={formData.pickupAvailableUntil}
+                                onChange={handleChange}
+                                step={60}
+                                className="mt-2 w-full bg-gray-50 dark:bg-slate-950 border border-gray-200 dark:border-slate-800 rounded-lg px-4 py-3 text-gray-900 dark:text-white focus:border-emerald-500 focus:outline-none"
+                            />
+                        </label>
+                    </div>
+                    {pickupAvailabilityError && (
+                        <p role="alert" className="text-sm text-red-500">{pickupAvailabilityError}</p>
                     )}
                 </div>
 

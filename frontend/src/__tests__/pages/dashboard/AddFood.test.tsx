@@ -93,6 +93,10 @@ describe('AddFood - Food Donation Form', () => {
       selectedLocalTime.getTime() - selectedLocalTime.getTimezoneOffset() * 60_000,
     ).toISOString().slice(0, 16)
     const expectedPreparationTime = new Date(localInputValue)
+    const pickupStart = new Date(Date.now() + 10 * 60_000)
+    const pickupEnd = new Date(Date.now() + 60 * 60_000)
+    const toLocalInputValue = (date: Date) =>
+      new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
 
     fireEvent.click(screen.getByRole('button', { name: /raw/i }))
     fireEvent.change(container.querySelector('[name="foodName"]')!, {
@@ -100,6 +104,12 @@ describe('AddFood - Food Donation Form', () => {
     })
     fireEvent.change(container.querySelector('[name="preparationTime"]')!, {
       target: { value: localInputValue },
+    })
+    fireEvent.change(container.querySelector('[name="pickupAvailableFrom"]')!, {
+      target: { value: toLocalInputValue(pickupStart) },
+    })
+    fireEvent.change(container.querySelector('[name="pickupAvailableUntil"]')!, {
+      target: { value: toLocalInputValue(pickupEnd) },
     })
     fireEvent.change(container.querySelector('[name="quantity"]')!, {
       target: { value: '4' },
@@ -114,6 +124,13 @@ describe('AddFood - Food Donation Form', () => {
     await waitFor(() => {
       expect(createDonation).toHaveBeenCalledWith(
         expect.objectContaining({ preparationTime: expectedPreparationTime }),
+        [],
+      )
+      expect(createDonation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          pickupAvailableFrom: expect.any(Date),
+          pickupAvailableUntil: expect.any(Date),
+        }),
         [],
       )
     })
@@ -229,6 +246,19 @@ describe('AddFood - Food Donation Form', () => {
 
     expect(screen.getAllByText('minimumSafeWindow').length).toBeGreaterThan(0)
     expect(screen.queryByText(/safeFor/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'publishDonation' })).toBeDisabled()
+  })
+
+  it('blocks an invalid pickup window with an actionable message', () => {
+    const { container } = render(<AddFood />)
+    fireEvent.change(container.querySelector('[name="pickupAvailableFrom"]')!, {
+      target: { value: '2026-12-03T12:00' },
+    })
+    fireEvent.change(container.querySelector('[name="pickupAvailableUntil"]')!, {
+      target: { value: '2026-12-03T11:00' },
+    })
+
+    expect(screen.getByRole('alert')).toHaveTextContent('pickupAvailabilityEndBeforeStart')
     expect(screen.getByRole('button', { name: 'publishDonation' })).toBeDisabled()
   })
 })

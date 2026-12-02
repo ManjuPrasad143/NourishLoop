@@ -98,6 +98,22 @@ export class CreateDonationDto {
   @ApiProperty({ example: '2025-01-31T10:00:00Z', description: 'Expiry time' })
   @IsDateString()
   expiryTime: string;
+
+  @ApiProperty({
+    required: false,
+    description: 'Optional start of the pickup availability window',
+  })
+  @IsOptional()
+  @IsDateString()
+  pickupAvailableFrom?: string;
+
+  @ApiProperty({
+    required: false,
+    description: 'Optional end of the pickup availability window',
+  })
+  @IsOptional()
+  @IsDateString()
+  pickupAvailableUntil?: string;
 }
 
 export class ClaimDonationDto {
