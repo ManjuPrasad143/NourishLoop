@@ -70,11 +70,10 @@ describe('AddFood - Food Donation Form', () => {
     expect(screen.getByTestId('map')).toHaveAttribute('data-center', '12.2958,76.6394')
   })
 
-  it('defaults preparation time to the current local time', () => {
+  it('leaves preparation time blank when it is optional', () => {
     const { container } = render(<AddFood />)
     const preparationTime = container.querySelector<HTMLInputElement>('[name="preparationTime"]')
-    expect(preparationTime?.value).toBeTruthy()
-    expect(new Date(preparationTime!.value).getTime()).toBeLessThanOrEqual(Date.now())
+    expect(preparationTime?.value).toBe('')
   })
 
   it('uses the selected local preparation time when creating the donation', async () => {
@@ -136,7 +135,7 @@ describe('AddFood - Food Donation Form', () => {
     })
   })
 
-  it('allows publishing without a preparation time and uses the current time', async () => {
+  it('allows publishing without a preparation time and leaves its default to the server', async () => {
     const getCurrentPosition = vi.fn((success: PositionCallback) => {
       success({
         coords: { latitude: 12.9716, longitude: 77.5946 } as GeolocationCoordinates,
@@ -170,10 +169,10 @@ describe('AddFood - Food Donation Form', () => {
 
     await waitFor(() => expect(createDonation).toHaveBeenCalled())
     const [payload] = vi.mocked(createDonation).mock.calls[0]
-    const preparationTime = new Date(payload.preparationTime).getTime()
-    expect(preparationTime).toBeGreaterThanOrEqual(beforeSubmit - 1000)
-    expect(preparationTime).toBeLessThanOrEqual(Date.now())
-    expect(new Date(payload.expiryTime).getTime() - preparationTime).toBe(24 * 60 * 60 * 1000)
+    expect(payload.preparationTime).toBeUndefined()
+    const remainingHours = new Date(payload.expiryTime).getTime() - beforeSubmit
+    expect(remainingHours).toBeGreaterThanOrEqual(24 * 60 * 60 * 1000 - 1000)
+    expect(remainingHours).toBeLessThanOrEqual(24 * 60 * 60 * 1000 + 1000)
   })
 
   it('should have image upload input for food photos', () => {

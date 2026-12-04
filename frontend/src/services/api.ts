@@ -320,7 +320,7 @@ export interface CreateDonationPayload {
   unit: string;
   description?: string;
   address?: string;
-  preparationTime: Date | string;
+  preparationTime?: Date | string;
   expiryTime: Date | string;
   pickupAvailableFrom?: Date | string;
   pickupAvailableUntil?: Date | string;
@@ -346,7 +346,9 @@ export const createDonation = async (data: CreateDonationPayload, images: File[]
   const toISO = (val: Date | string) =>
     val instanceof Date ? val.toISOString() : val;
 
-  formData.append('preparationTime', toISO(data.preparationTime));
+  if (data.preparationTime) {
+    formData.append('preparationTime', toISO(data.preparationTime));
+  }
   formData.append('expiryTime', toISO(data.expiryTime));
   if (data.pickupAvailableFrom) {
     formData.append('pickupAvailableFrom', toISO(data.pickupAvailableFrom));

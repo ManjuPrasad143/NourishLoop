@@ -129,6 +129,28 @@ describe('DonationsService Unit Tests', () => {
       expect(result.status).toBe(DonationStatus.AVAILABLE);
     });
 
+    it('defaults an omitted preparation time to the current server time', async () => {
+      const beforeCreate = Date.now();
+      const dto = {
+        name: 'Fresh vegetables',
+        foodType: 'raw',
+        quantity: 5,
+        expiryTime: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      };
+      mockDonationRepo.create.mockImplementation((data) => data);
+      mockDonationRepo.save.mockImplementation(async (data) => ({
+        id: 'd1',
+        ...data,
+        status: DonationStatus.AVAILABLE,
+      }));
+
+      const result = await service.create(dto as any, 'donor1');
+      const preparationTime = new Date(result.preparationTime).getTime();
+
+      expect(preparationTime).toBeGreaterThanOrEqual(beforeCreate);
+      expect(preparationTime).toBeLessThanOrEqual(Date.now());
+    });
+
     it('should reject a pickup window that ends after food expiry', async () => {
       const expiryTime = new Date(Date.now() + 4 * 60 * 60 * 1000);
       const dto = {

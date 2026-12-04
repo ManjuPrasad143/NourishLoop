@@ -69,11 +69,13 @@ export class CreateDonationDto {
   unit: string;
 
   @ApiProperty({
+    required: false,
     example: '2025-01-30T10:00:00Z',
-    description: 'Preparation time',
+    description: 'Optional preparation time; defaults to the current server time',
   })
+  @IsOptional()
   @IsDateString()
-  preparationTime: string;
+  preparationTime?: string;
 
   @ApiProperty({ example: 17.6868, description: 'Latitude' })
   @Type(() => Number)

@@ -65,7 +65,7 @@ export default function AddFood() {
         address: '',
         keptCovered: false,
         containerClean: false,
-        preparationTime: toLocalDateTime(new Date()),
+        preparationTime: '',
         pickupAvailableFrom: '',
         pickupAvailableUntil: '',
     })
@@ -317,7 +317,7 @@ export default function AddFood() {
                     keptCovered: formData.keptCovered,
                     containerClean: formData.containerClean,
                 },
-                preparationTime: prepTime,
+                preparationTime: formData.preparationTime ? prepTime : undefined,
                 expiryTime: expiryTime,
                 pickupAvailableFrom: formData.pickupAvailableFrom
                     ? new Date(formData.pickupAvailableFrom)
@@ -423,7 +423,10 @@ export default function AddFood() {
                             <button
                                 key={type.id}
                                 type="button"
-                                onClick={() => setFormData({ ...formData, foodType: type.id as FoodType })}
+                                onClick={() => {
+                                    setFormData({ ...formData, foodType: type.id as FoodType })
+                                    setError(null)
+                                }}
                                 className={`py-3 rounded-lg text-sm font-medium transition-all ${formData.foodType === type.id
                                         ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/20'
                                         : 'bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white hover:bg-slate-750'
@@ -473,7 +476,7 @@ export default function AddFood() {
                             <p className="text-sm text-red-400">{t('invalidPreparationTime')}</p>
                         </div>
                     )}
-                    {timeStatus && !timeStatus.invalidTime && !timeStatus.expired && !timeStatus.insufficientWindow && !timeStatus.futureTime && formData.preparationTime && (
+                    {timeStatus && !timeStatus.invalidTime && !timeStatus.expired && !timeStatus.insufficientWindow && !timeStatus.futureTime && (
                         <div className="mt-3 p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-lg flex items-center gap-2">
                             <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                             <p className="text-sm text-emerald-400">

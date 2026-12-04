@@ -48,10 +48,11 @@ export class DonationsService {
   }
 
   async create(createDonationDto: CreateDonationDto, userId: string) {
-    this.validateFoodSafety(createDonationDto);
+    const preparationDate = this.validateFoodSafety(createDonationDto);
 
     const donation = this.donationsRepository.create({
       ...createDonationDto,
+      preparationTime: preparationDate.toISOString(),
       donorId: userId,
       status: DonationStatus.AVAILABLE,
     });
@@ -91,10 +92,12 @@ export class DonationsService {
     return saved;
   }
 
-  private validateFoodSafety(createDonationDto: CreateDonationDto) {
+  private validateFoodSafety(createDonationDto: CreateDonationDto): Date {
     const now = new Date();
     const expiryDate = new Date(createDonationDto.expiryTime);
-    const preparationDate = new Date(createDonationDto.preparationTime);
+    const preparationDate = createDonationDto.preparationTime
+      ? new Date(createDonationDto.preparationTime)
+      : now;
 
     // 1. Check if expiry time is in the past
     if (expiryDate <= now) {
@@ -160,6 +163,7 @@ export class DonationsService {
       }
     }
     // Non-high-risk foods (e.g. bakery, produce, canned): only reject if already expired (handled above)
+    return preparationDate;
   }
 
   @Cron('*/5 * * * *')
