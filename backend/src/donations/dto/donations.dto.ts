@@ -71,7 +71,8 @@ export class CreateDonationDto {
   @ApiProperty({
     required: false,
     example: '2025-01-30T10:00:00Z',
-    description: 'Optional preparation time; defaults to the current server time',
+    description:
+      'Optional preparation time; defaults to the current server time',
   })
   @IsOptional()
   @IsDateString()
