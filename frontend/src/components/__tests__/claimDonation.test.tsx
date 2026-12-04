@@ -70,7 +70,7 @@ describe('ClaimDonation UI Flows', () => {
 
         // Ensure the modal actually opened up displaying claim button
         await waitFor(() => {
-            expect(screen.getByText('claimThisFood')).toBeInTheDocument();
+            expect(screen.getAllByRole('button', { name: 'claimThisFood' })).toHaveLength(2);
         });
 
         // Setup backend to return the item as CLAIMED next time around ensuring UI state refresh natively
@@ -80,7 +80,8 @@ describe('ClaimDonation UI Flows', () => {
         (claimDonation as any).mockResolvedValueOnce({ success: true });
 
         // 2. Click "Claim Donation" button (text matched to translation mock 'claimThisFood')
-        const claimBtn = screen.getByText('claimThisFood');
+        const claimButtons = screen.getAllByRole('button', { name: 'claimThisFood' });
+        const claimBtn = claimButtons[claimButtons.length - 1];
         fireEvent.click(claimBtn);
 
         await waitFor(() => {
