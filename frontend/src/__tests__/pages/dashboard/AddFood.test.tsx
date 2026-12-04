@@ -251,11 +251,16 @@ describe('AddFood - Food Donation Form', () => {
 
   it('blocks an invalid pickup window with an actionable message', () => {
     const { container } = render(<AddFood />)
+    const pickupStart = new Date(Date.now() + 2 * 60 * 60_000)
+    const pickupEnd = new Date(pickupStart.getTime() - 60 * 60_000)
+    const toLocalInputValue = (date: Date) =>
+      new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+
     fireEvent.change(container.querySelector('[name="pickupAvailableFrom"]')!, {
-      target: { value: '2026-12-03T12:00' },
+      target: { value: toLocalInputValue(pickupStart) },
     })
     fireEvent.change(container.querySelector('[name="pickupAvailableUntil"]')!, {
-      target: { value: '2026-12-03T11:00' },
+      target: { value: toLocalInputValue(pickupEnd) },
     })
 
     expect(screen.getByRole('alert')).toHaveTextContent('pickupAvailabilityEndBeforeStart')
