@@ -432,6 +432,44 @@ describe('DonationsService Unit Tests', () => {
           address: 'Mysore',
         });
       });
+
+      it('returns donor contact details for available donations to NGOs', async () => {
+        mockUserRepo.findOne.mockResolvedValueOnce({
+          id: 'ngo1',
+          role: UserRole.NGO,
+        });
+        mockDonationRepo.find.mockResolvedValueOnce([
+          {
+            id: 'available1',
+            donorId: 'donor1',
+            status: DonationStatus.AVAILABLE,
+          },
+          {
+            id: 'claimed-by-another-ngo',
+            donorId: 'donor2',
+            claimedById: 'ngo2',
+            status: DonationStatus.CLAIMED,
+          },
+        ]);
+        mockUserRepo.find.mockResolvedValueOnce([
+          {
+            id: 'donor1',
+            name: 'Donor User',
+            organizationName: 'Community Kitchen',
+            phone: '555-0100',
+            address: 'Mysore',
+          },
+        ]);
+
+        const result = await service.findMine('ngo1');
+
+        expect(result[0].contact).toEqual({
+          name: 'Community Kitchen',
+          phone: '555-0100',
+          address: 'Mysore',
+        });
+        expect(result[1].contact).toBeUndefined();
+      });
     });
 
     it('should use standard find() when no location is provided', async () => {

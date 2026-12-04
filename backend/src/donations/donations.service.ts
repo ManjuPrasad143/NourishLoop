@@ -322,6 +322,12 @@ export class DonationsService {
             if (user.role === UserRole.DONOR && donation.donorId === userId) {
               return donation.claimedById;
             }
+            if (
+              user.role === UserRole.NGO &&
+              donation.status === DonationStatus.AVAILABLE
+            ) {
+              return donation.donorId;
+            }
             if (user.role === UserRole.NGO && donation.claimedById === userId) {
               return donation.donorId;
             }
@@ -351,7 +357,9 @@ export class DonationsService {
       const contactId =
         user.role === UserRole.DONOR
           ? donation.claimedById
-          : user.role === UserRole.NGO && donation.claimedById === userId
+          : user.role === UserRole.NGO &&
+              (donation.status === DonationStatus.AVAILABLE ||
+                donation.claimedById === userId)
             ? donation.donorId
             : user.role === UserRole.VOLUNTEER &&
                 donation.volunteerId === userId

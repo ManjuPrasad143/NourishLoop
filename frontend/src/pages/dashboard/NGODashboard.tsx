@@ -387,6 +387,7 @@ export default function NGODashboard() {
           {donations.filter(d => d.status === 'AVAILABLE').slice(0, 5).map((donation) => {
             const timeLeft = getTimeRemaining(donation.expiryTime)
             const directionsUrl = getDirectionsUrl(donation.location)
+            const pickupWindowStatus = getPickupWindowStatus(donation)
             return (
               <div key={donation.id} className="p-4 hover:bg-gray-100/50 dark:bg-slate-800/30 transition-colors">
                 <div className="flex items-center justify-between">
@@ -413,6 +414,19 @@ export default function NGODashboard() {
                       <p className="text-sm text-gray-500 dark:text-slate-500">
                         {donation.quantity} {donation.unit} • {donation.donorName}
                       </p>
+                      {donation.contact && (
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500 dark:text-slate-400">
+                          <span>{t('contact')}:</span>
+                          {donation.contact.phone && (
+                            <a className="text-emerald-600 hover:underline dark:text-emerald-400" href={`tel:${donation.contact.phone}`}>
+                              {donation.contact.phone}
+                            </a>
+                          )}
+                          {donation.contact.address && (
+                            <span>{donation.contact.address}</span>
+                          )}
+                        </div>
+                      )}
                       {formatPickupWindow(donation) && (
                         <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">
                           <Clock className="mr-1 inline h-3 w-3" />
@@ -438,18 +452,30 @@ export default function NGODashboard() {
                       </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-end gap-2">
                     <button
                       onClick={() => setSelectedDonation(donation)}
                       className="px-3 py-1 rounded-md text-xs font-medium bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-gray-200 dark:bg-slate-700 transition-colors border border-gray-300 dark:border-slate-700"
                     >
                       {t('viewDetails')}
                     </button>
+                    <button
+                      onClick={() => handleClaim(donation.id)}
+                      disabled={claiming === donation.id || Boolean(pickupWindowStatus)}
+                      className="px-3 py-1 rounded-md text-xs font-medium bg-emerald-500 text-white hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
+                    >
+                      {claiming === donation.id ? t('claiming') : t('claimThisFood')}
+                    </button>
                     <span className={`px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap ${getStatusStyle(donation.status)}`}>
                       {t('available')}
                     </span>
                   </div>
                 </div>
+                {pickupWindowStatus && (
+                  <p className="mt-2 text-right text-xs text-amber-500">
+                    {t(pickupWindowStatus)}
+                  </p>
+                )}
               </div>
             )
           })}
