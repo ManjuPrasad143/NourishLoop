@@ -393,7 +393,7 @@ const hi: Record<string, string> = {
   volunteerDelivery: 'स्वयंसेवक डिलीवरी',
   volunteerDeliveryDesc: 'स्वयंसेवक के रूप में एक खाद्य डिलीवरी पूर्ण करें',
   verificationPending: 'सत्यापन लंबित',
-  verificationPendingDesc: 'आपका एनजीओ खाता समीक्षाधीन है। सत्यापन के बाद आपको पहुँच मिलेगी।',
+  verificationPendingDesc: 'आपके NGO खाते की समीक्षा हो रही है। समीक्षा के दौरान भी आप उपलब्ध दान का दावा कर सकते हैं।',
   impactReport: 'प्रभाव रिपोर्ट',
   volunteerCertificate: 'स्वयंसेवक प्रमाणपत्र',
   myCertificate: 'मेरा प्रमाणपत्र',

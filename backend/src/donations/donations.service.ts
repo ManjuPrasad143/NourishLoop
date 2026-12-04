@@ -408,12 +408,6 @@ export class DonationsService {
           throw new BadRequestException('Only NGOs can claim donations');
         }
 
-        if (!user.isVerified) {
-          throw new BadRequestException(
-            'Your NGO account is not yet verified. Please wait for admin approval before claiming donations.',
-          );
-        }
-
         const now = new Date();
         if (
           donation.pickupAvailableFrom &&

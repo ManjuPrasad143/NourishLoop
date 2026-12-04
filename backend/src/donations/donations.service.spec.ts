@@ -241,7 +241,7 @@ describe('DonationsService Unit Tests', () => {
       );
     });
 
-    it('should succeed and lock donation if capacity is sufficient', async () => {
+    it('allows an unverified NGO to claim available food within its capacity', async () => {
       const donation = {
         id: 'd1',
         quantity: 10,
@@ -250,7 +250,7 @@ describe('DonationsService Unit Tests', () => {
       const ngo = {
         id: 'u1',
         role: UserRole.NGO,
-        isVerified: true,
+        isVerified: false,
         currentIntakeLoad: 50,
         dailyIntakeCapacity: 100,
       };

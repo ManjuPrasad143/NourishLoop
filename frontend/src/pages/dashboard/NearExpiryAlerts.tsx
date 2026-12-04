@@ -20,7 +20,7 @@ export default function NearExpiryAlerts() {
   const [claiming, setClaiming] = useState<string | null>(null)
   const { t } = useTranslation()
   const user = JSON.parse(localStorage.getItem('user') || '{}')
-  const canClaim = user.role?.toLowerCase() === 'ngo' && user.isVerified === true
+  const canClaim = user.role?.toLowerCase() === 'ngo'
 
   const toAlertRow = (d: Donation): AlertRow | null => {
     const expiryDate = new Date(d.expiryTime)

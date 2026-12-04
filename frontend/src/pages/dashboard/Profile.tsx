@@ -514,7 +514,7 @@ export default function Profile() {
             {!user.isVerified && roleStr === 'ngo' && (
                 <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl">
                     <p className="text-sm text-amber-400 mb-2">⏳ {t('verificationPending')}</p>
-                    <p className="text-xs text-gray-500 dark:text-slate-400">Your NGO account is under review. You'll receive access once verified by our team.</p>
+                    <p className="text-xs text-gray-500 dark:text-slate-400">{t('verificationPendingDesc')}</p>
                 </div>
             )}
         </div>

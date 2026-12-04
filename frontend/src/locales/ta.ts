@@ -393,7 +393,7 @@ const ta: Record<string, string> = {
   volunteerDelivery: 'தன்னார்வலர் டெலிவரி',
   volunteerDeliveryDesc: 'தன்னார்வலராக உணவு டெலிவரியை முடிக்கவும்',
   verificationPending: 'சரிபார்ப்பு நிலுவையில்',
-  verificationPendingDesc: 'உங்கள் NGO கணக்கு மதிப்பாய்வில் உள்ளது. சரிபார்ப்புக்குப் பிறகு அணுகல் கிடைக்கும்.',
+  verificationPendingDesc: 'உங்கள் NGO கணக்கு மதிப்பாய்வில் உள்ளது. மதிப்பாய்வின்போதும் கிடைக்கும் நன்கொடைகளை கோரலாம்.',
   impactReport: 'தாக்க அறிக்கை',
   volunteerCertificate: 'தன்னார்வலர் சான்றிதழ்',
   myCertificate: 'எனது சான்றிதழ்',

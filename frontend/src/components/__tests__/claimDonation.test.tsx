@@ -30,7 +30,7 @@ describe('ClaimDonation UI Flows', () => {
         localStorage.clear();
         localStorage.setItem(
             'user',
-            JSON.stringify({ id: 'ngo-1', name: 'NGO Org', role: 'ngo', isVerified: true })
+            JSON.stringify({ id: 'ngo-1', name: 'NGO Org', role: 'ngo', isVerified: false })
         );
         vi.clearAllMocks();
     });

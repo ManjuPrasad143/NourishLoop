@@ -399,7 +399,7 @@ export const enStrings: Record<string, string> = {
   volunteerDelivery: 'Volunteer Delivery',
   volunteerDeliveryDesc: 'Complete a food delivery as a volunteer',
   verificationPending: 'Verification Pending',
-  verificationPendingDesc: 'Your NGO account is under review. You\'ll receive access once verified by our team.',
+  verificationPendingDesc: 'Your NGO account is under review. You can still claim available donations.',
   impactReport: 'Impact Report',
   volunteerCertificate: 'Volunteer Certificate',
   myCertificate: 'My Certificate',

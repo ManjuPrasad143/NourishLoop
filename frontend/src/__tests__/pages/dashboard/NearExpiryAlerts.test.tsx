@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, prefer-const, @typescript-eslint/no-unused-vars */
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import NearExpiryAlerts from '../../../pages/dashboard/NearExpiryAlerts'
-import { getMyDonations } from '../../../services/api'
+import { claimDonation, getMyDonations } from '../../../services/api'
 
 describe('NearExpiryAlerts', () => {
   beforeEach(() => {
@@ -79,5 +79,32 @@ describe('NearExpiryAlerts', () => {
 
     expect(screen.getByText('Urgent Food')).toBeTruthy()
     expect(screen.queryByText('Less Urgent Food')).toBeNull()
+  })
+
+  it('lets an unverified NGO claim available near-expiry food', async () => {
+    localStorage.setItem('user', JSON.stringify({
+      role: 'ngo',
+      isVerified: false,
+    }))
+    vi.mocked(getMyDonations).mockResolvedValue([
+      {
+        id: 'available-food',
+        name: 'Fresh meal',
+        status: 'AVAILABLE',
+        quantity: 2,
+        unit: 'kg',
+        expiryTime: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+        createdAt: new Date().toISOString(),
+      },
+    ] as any)
+    vi.mocked(claimDonation).mockResolvedValue({} as any)
+
+    render(<NearExpiryAlerts />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'claimNow' }))
+
+    await waitFor(() => {
+      expect(claimDonation).toHaveBeenCalledWith('available-food')
+    })
   })
 })
