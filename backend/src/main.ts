@@ -5,33 +5,14 @@ import { AppModule } from './app.module';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { User, UserRole } from './auth/entities/user.entity';
 import * as bcrypt from 'bcrypt';
+import { createCorsOriginValidator } from './common/cors-origin';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  const configuredOrigins = (
-    process.env.FRONTEND_URL || 'http://localhost:5173'
-  )
-    .split(',')
-    .map((origin) => origin.trim().replace(/\/+$/, ''))
-    .filter(Boolean);
-
   // Enable CORS - Allow Frontend to connect
   app.enableCors({
-    origin: (origin, callback) => {
-      if (!origin) {
-        callback(null, true);
-        return;
-      }
-
-      const normalizedOrigin = origin.replace(/\/+$/, '');
-      if (configuredOrigins.includes(normalizedOrigin)) {
-        callback(null, true);
-        return;
-      }
-
-      callback(new Error('Not allowed by CORS'), false);
-    },
+    origin: createCorsOriginValidator(process.env.FRONTEND_URL),
     credentials: true,
     allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
     methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],

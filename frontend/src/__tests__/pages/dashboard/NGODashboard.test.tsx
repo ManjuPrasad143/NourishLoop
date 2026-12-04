@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, prefer-const, @typescript-eslint/no-unused-vars */
-import { render } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import NGODashboard from '../../../pages/dashboard/NGODashboard'
+import { getMyDonations } from '../../../services/api'
 
 vi.mock('react-router-dom', () => ({
   Link: ({ to, children }: any) => <a href={to}>{children}</a>,
@@ -51,5 +52,45 @@ describe('NGODashboard - NGO Organization Dashboard', () => {
 
   it('should render without crashing', () => {
     expect(() => render(<NGODashboard />)).not.toThrow()
+  })
+
+  it('shows the donor contact address for a claimed donation', async () => {
+    localStorage.setItem('user', JSON.stringify({
+      id: '1',
+      name: 'Food Bank',
+      role: 'ngo',
+      isVerified: true,
+    }))
+    vi.mocked(getMyDonations).mockResolvedValue([{
+      id: 'claimed-1',
+      name: 'Fresh vegetables',
+      foodType: 'raw',
+      quantity: '5',
+      unit: 'kg',
+      description: 'Prepared donation details',
+      donorId: 'donor-1',
+      donorName: 'Community Kitchen',
+      donorTrustScore: 5,
+      contact: {
+        name: 'Community Kitchen',
+        phone: '1234567890',
+        address: '12 Food Street',
+      },
+      location: { lat: 12.3, lng: 76.6, address: 'Pickup address' },
+      hygiene: { keptCovered: true, containerClean: true },
+      preparationTime: new Date(),
+      expiryTime: new Date(Date.now() + 60 * 60 * 1000),
+      createdAt: new Date(),
+      status: 'CLAIMED',
+      imageUrls: [],
+    }] as any)
+
+    render(<NGODashboard />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'viewDetails' }))
+
+    expect(await screen.findByText('12 Food Street')).toBeInTheDocument()
+    expect(screen.getByText('Prepared donation details')).toBeInTheDocument()
+    expect(screen.getByText(/Pickup address/)).toBeInTheDocument()
   })
 })

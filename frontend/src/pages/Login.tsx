@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import axios from 'axios'
 import { loginUser } from '../services/api'
 import { Utensils, Check, ArrowRight, Heart, Users, Globe, MapPin, Sparkles } from 'lucide-react'
 
@@ -31,15 +32,20 @@ export default function Login() {
         window.location.replace('/dashboard')
       }
     } catch (err: unknown) {
-      const axiosErr = err as {
-        code?: string
-        response?: { data?: { message?: string } }
-        message?: string
+      if (axios.isAxiosError(err)) {
+        const message = err.response?.data?.message
+        const serverMessage = Array.isArray(message) ? message.join(', ') : message
+
+        if (err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT') {
+          setError(t('loginTimeoutError'))
+        } else if (err.code === 'ERR_NETWORK' || !err.response) {
+          setError(t('loginNetworkError'))
+        } else {
+          setError(serverMessage || t('loginFailedError'))
+        }
+      } else {
+        setError(err instanceof Error ? err.message : t('loginFailedError'))
       }
-      const msg = axiosErr.code === 'ECONNABORTED' || axiosErr.code === 'ETIMEDOUT'
-        ? t('loginTimeoutError')
-        : axiosErr.response?.data?.message || axiosErr.message || 'Login failed'
-      setError(msg)
     } finally {
       setLoading(false)
     }

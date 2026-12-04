@@ -53,7 +53,7 @@ describe('Login - User Authentication', () => {
 
     it('shows a retryable error and clears loading when login times out', async () => {
         vi.mocked(loginUser).mockRejectedValue(
-            Object.assign(new Error('timeout'), { code: 'ECONNABORTED' }),
+            Object.assign(new Error('timeout'), { code: 'ECONNABORTED', isAxiosError: true }),
         )
         render(<Login />)
 
@@ -63,9 +63,27 @@ describe('Login - User Authentication', () => {
         fireEvent.change(screen.getByPlaceholderText('passwordPlaceholder'), {
             target: { value: 'password' },
         })
-        fireEvent.click(screen.getByRole('button', { name: 'signIn' }))
+        fireEvent.submit(screen.getByRole('button', { name: 'signIn' }).closest('form')!)
 
         expect(await screen.findByText('loginTimeoutError')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'signIn' })).toBeEnabled()
+    })
+
+    it('shows a connection-specific message when the API cannot be reached', async () => {
+        vi.mocked(loginUser).mockRejectedValue(
+            Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK', isAxiosError: true }),
+        )
+        render(<Login />)
+
+        fireEvent.change(screen.getByPlaceholderText('emailPlaceholder'), {
+            target: { value: 'user@example.com' },
+        })
+        fireEvent.change(screen.getByPlaceholderText('passwordPlaceholder'), {
+            target: { value: 'password' },
+        })
+        fireEvent.submit(screen.getByRole('button', { name: 'signIn' }).closest('form')!)
+
+        expect(await screen.findByText('loginNetworkError')).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'signIn' })).toBeEnabled()
     })
 })

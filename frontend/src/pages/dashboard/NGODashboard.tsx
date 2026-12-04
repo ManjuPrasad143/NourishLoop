@@ -595,6 +595,11 @@ export default function NGODashboard() {
                           {selectedDonation.contact.phone}
                         </a>
                       )}
+                      {selectedDonation.contact.address && (
+                        <p className="mt-1 text-sm text-gray-700 dark:text-slate-300">
+                          {selectedDonation.contact.address}
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
