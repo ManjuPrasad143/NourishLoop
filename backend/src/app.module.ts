@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
@@ -20,18 +20,30 @@ import { DonationFeedback } from './feedback/entities/donation-feedback.entity';
 import { NotificationsModule } from './notifications/notifications.module';
 import { UserNotification } from './notifications/entities/user-notification.entity';
 
+const logger = new Logger('AppModule');
+
 @Module({
   imports: [
     // 1. Load .env variables
     ConfigModule.forRoot({ isGlobal: true, envFilePath: ['../.env', '.env'] }),
 
-    CacheModule.registerAsync({
+    CacheModule.registerAsync<Record<string, unknown>>({
       isGlobal: true,
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
         const redisUrl = configService.get<string>('REDIS_URL');
-        const redisHost = configService.get<string>('REDIS_HOST') || 'redis';
+        const redisHost = configService.get<string>('REDIS_HOST');
+        if (
+          !redisUrl &&
+          !redisHost &&
+          configService.get<string>('NODE_ENV') === 'production'
+        ) {
+          logger.warn('REDIS_URL is unset; using an in-memory cache.');
+          return { ttl: 30_000 };
+        }
+
+        const configuredRedisHost = redisHost || 'redis';
         const redisPort = parseInt(
           configService.get<string>('REDIS_PORT') || '6379',
           10,
@@ -54,7 +66,7 @@ import { UserNotification } from './notifications/entities/user-notification.ent
 
         const computedRedisUrl =
           redisUrl ||
-          `${redisTlsEnabled ? 'rediss' : 'redis'}://${authSegment}${redisHost}:${redisPort}`;
+          `${redisTlsEnabled ? 'rediss' : 'redis'}://${authSegment}${configuredRedisHost}:${redisPort}`;
 
         return {
           stores: [createKeyv(computedRedisUrl)],
@@ -73,18 +85,25 @@ import { UserNotification } from './notifications/entities/user-notification.ent
       useFactory: (configService: ConfigService) => {
         const dbSslEnabled =
           (configService.get<string>('DB_SSL') || 'false') === 'true';
+        const databaseUrl = configService.get<string>('DATABASE_URL');
 
         return {
           type: 'postgres' as const,
-          host: configService.get<string>('DATABASE_HOST') || 'postgres',
-          port: parseInt(
-            configService.get<string>('DATABASE_PORT') || '5432',
-            10,
-          ),
-          username: configService.get<string>('POSTGRES_USER') || 'postgres',
-          password:
-            configService.get<string>('POSTGRES_PASSWORD') || 'postgres',
-          database: configService.get<string>('POSTGRES_DB') || 'surplus_db',
+          ...(databaseUrl
+            ? { url: databaseUrl }
+            : {
+                host: configService.get<string>('DATABASE_HOST') || 'postgres',
+                port: parseInt(
+                  configService.get<string>('DATABASE_PORT') || '5432',
+                  10,
+                ),
+                username:
+                  configService.get<string>('POSTGRES_USER') || 'postgres',
+                password:
+                  configService.get<string>('POSTGRES_PASSWORD') || 'postgres',
+                database:
+                  configService.get<string>('POSTGRES_DB') || 'surplus_db',
+              }),
           entities: [
             User,
             Donation,
