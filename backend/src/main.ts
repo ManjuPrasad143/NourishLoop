@@ -37,24 +37,28 @@ async function bootstrap() {
   if (!existingAdmin) {
     const adminEmail = process.env.SUPER_ADMIN_EMAIL;
     const adminPassword = process.env.SUPER_ADMIN_PASSWORD;
-    if (!adminEmail || !adminPassword) {
-      throw new Error(
-        'SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD must be configured before initial startup.',
+    if (!adminEmail && !adminPassword) {
+      console.warn(
+        'Admin seeding skipped: configure SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD to create an admin account.',
       );
+    } else if (!adminEmail || !adminPassword) {
+      throw new Error(
+        'SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD must both be configured to seed an admin account.',
+      );
+    } else {
+      console.log('🌱 Seeding Super Admin account...');
+      const hashedPassword = await bcrypt.hash(adminPassword, 10);
+
+      await userRepository.save({
+        name: 'System Admin',
+        email: adminEmail,
+        password: hashedPassword,
+        phone: '0000000000',
+        role: UserRole.ADMIN,
+        isVerified: true,
+      });
+      console.log('✅ Super Admin seeded successfully!');
     }
-
-    console.log('🌱 Seeding Super Admin account...');
-    const hashedPassword = await bcrypt.hash(adminPassword, 10);
-
-    await userRepository.save({
-      name: 'System Admin',
-      email: adminEmail,
-      password: hashedPassword,
-      phone: '0000000000',
-      role: UserRole.ADMIN,
-      isVerified: true,
-    });
-    console.log('✅ Super Admin seeded successfully!');
   }
   // SUPER ADMIN SEEDER END
 

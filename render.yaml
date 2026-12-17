@@ -17,10 +17,6 @@ services:
       - key: NODE_ENV
         value: production
       - key: JWT_SECRET
-        sync: false
-      - key: SUPER_ADMIN_EMAIL
-        value: manjuprasad3704@gmail.com
-      - key: SUPER_ADMIN_PASSWORD
-        sync: false
+        generateValue: true
       - key: FRONTEND_URL
         value: https://nourish-loop-brown.vercel.app
