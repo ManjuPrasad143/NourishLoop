@@ -137,6 +137,7 @@ export const loginUser = async (email: string, password?: string) => {
 
 export const registerUser = async (data: FormData | Record<string, string>) => {
   let payload: FormData | Record<string, string>;
+  const headers: Record<string, string> = {};
 
   if (data instanceof FormData) {
     const currentRole = data.get('role');
@@ -144,11 +145,15 @@ export const registerUser = async (data: FormData | Record<string, string>) => {
       data.set('role', currentRole.toUpperCase());
     }
     payload = data;
+    headers['Content-Type'] = 'multipart/form-data';
   } else {
     payload = { ...data, role: String((data as Record<string, string>).role).toUpperCase() };
   }
 
-  const response = await api.post('/auth/register', payload, { timeout: 90000 });
+  const response = await api.post('/auth/register', payload, {
+    headers,
+    timeout: 90000,
+  });
   return response.data.data;
 };
 

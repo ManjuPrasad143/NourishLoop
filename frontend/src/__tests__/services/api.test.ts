@@ -29,7 +29,7 @@ describe('registerUser', () => {
     apiPost.mockResolvedValue({ data: { data: { token: 'token' } } })
   })
 
-  it('lets the browser add a multipart boundary for certificate registrations', async () => {
+  it('preserves FormData for certificate uploads and allows the browser to add its boundary', async () => {
     const formData = new FormData()
     formData.append('name', 'NGO')
     formData.append('role', 'NGO')
@@ -37,6 +37,7 @@ describe('registerUser', () => {
     await registerUser(formData)
 
     expect(apiPost).toHaveBeenCalledWith('/auth/register', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 90000,
     })
     expect(formData.get('role')).toBe('NGO')
