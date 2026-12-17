@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import axios from 'axios'
 import { registerUser, type UserRole } from '../services/api'
 import { Store, Building2, Car, ArrowRight, AlertCircle, Upload, Utensils, Shield, Zap, BarChart3 } from 'lucide-react'
 
@@ -59,9 +60,20 @@ export default function Register() {
 
             navigate('/dashboard')
         } catch (err: unknown) {
-            const errorObj = err as { response?: { data?: { message?: string } }, message?: string }
-            const msg = errorObj.response?.data?.message || errorObj.message || 'Registration failed'
-            setError(msg)
+            if (axios.isAxiosError(err)) {
+                const message = err.response?.data?.message
+                const serverMessage = Array.isArray(message) ? message.join(', ') : message
+
+                if (err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT') {
+                    setError(t('registerTimeoutError'))
+                } else if (err.code === 'ERR_NETWORK' || !err.response) {
+                    setError(t('registerNetworkError'))
+                } else {
+                    setError(serverMessage || t('registerFailedError'))
+                }
+            } else {
+                setError(err instanceof Error ? err.message : t('registerFailedError'))
+            }
         } finally {
             setLoading(false)
         }
