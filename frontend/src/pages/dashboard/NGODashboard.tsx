@@ -124,6 +124,7 @@ export default function NGODashboard() {
     setTrackingDonation(donation)
 
     // Subscribe to real-time volunteer location for this donation
+    socketService.connect()
     trackingUnsubRef.current = socketService.onVolunteerLocation(donation.id, (loc) => {
       setVolunteerPos({ lat: loc.lat, lng: loc.lng })
       setLastUpdate(loc.timestamp)

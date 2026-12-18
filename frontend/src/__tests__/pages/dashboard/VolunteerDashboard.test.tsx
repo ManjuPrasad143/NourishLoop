@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, prefer-const, @typescript-eslint/no-unused-vars */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import VolunteerDashboard from '../../../pages/dashboard/VolunteerDashboard'
-import { acceptVolunteerTask } from '../../../services/api'
+import { acceptVolunteerTask, getMyDeliveries, updateDonationStatus } from '../../../services/api'
+import { socketService } from '../../../services/socket'
 
 vi.mock('../../../services/api', () => ({
   getMyDeliveries: vi.fn().mockResolvedValue([
@@ -68,5 +69,50 @@ describe('VolunteerDashboard - Volunteer Task Management', () => {
     await waitFor(() => {
       expect(acceptVolunteerTask).toHaveBeenCalledWith('unassigned-1')
     })
+  })
+
+  it('shares live location with the NGO after pickup', async () => {
+    const claimedDonation = {
+      id: 'delivery-1',
+      name: 'Meal delivery',
+      status: 'CLAIMED',
+      volunteerId: '1',
+      location: { lat: 12.9, lng: 77.5, address: 'Market Street' },
+      expiryTime: new Date(Date.now() + 60 * 60 * 1000),
+    }
+    const pickedUpDonation = { ...claimedDonation, status: 'PICKED_UP' }
+    vi.mocked(getMyDeliveries)
+      .mockResolvedValueOnce([claimedDonation] as any)
+      .mockResolvedValueOnce([pickedUpDonation] as any)
+
+    let onPosition: PositionCallback | undefined
+    const watchPositionSpy = vi.spyOn(navigator.geolocation, 'watchPosition')
+      .mockImplementation((success) => {
+        onPosition = success
+        return 42
+      })
+
+    render(<VolunteerDashboard />)
+    fireEvent.click(await screen.findByRole('button', { name: '✓ pickedUp' }))
+
+    await waitFor(() => {
+      expect(updateDonationStatus).toHaveBeenCalledWith('delivery-1', 'PICKED_UP')
+      expect(watchPositionSpy).toHaveBeenCalled()
+    })
+
+    act(() => {
+      onPosition?.({
+        coords: { latitude: 12.9716, longitude: 77.5946 },
+      } as GeolocationPosition)
+    })
+
+    expect(socketService.emitVolunteerLocation).toHaveBeenCalledWith({
+      volunteerId: '1',
+      donationId: 'delivery-1',
+      lat: 12.9716,
+      lng: 77.5946,
+    })
+    expect(await screen.findByText(/Live location is being shared with the NGO/)).toBeInTheDocument()
+    watchPositionSpy.mockRestore()
   })
 })

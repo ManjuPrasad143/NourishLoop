@@ -578,6 +578,7 @@ export default function VolunteerDashboard() {
   const [profile, setProfile] = useState<User | null>(null)
   const [availabilityLoading, setAvailabilityLoading] = useState(false)
   const [activeTab, setActiveTab] = useState<'tasks' | 'trips'>('tasks')
+  const [isSharingLocation, setIsSharingLocation] = useState(false)
 
   const user = JSON.parse(localStorage.getItem('user') || '{}')
 
@@ -636,6 +637,65 @@ export default function VolunteerDashboard() {
       unsubAssigned()
     }
   }, [load, loadProfile])
+
+  const pickedUpDonationIds = donations
+    .filter((donation) => donation.status === 'PICKED_UP')
+    .map((donation) => donation.id)
+  const pickedUpDonationIdsKey = pickedUpDonationIds.join(',')
+
+  useEffect(() => {
+    const donationIds = pickedUpDonationIdsKey
+      ? pickedUpDonationIdsKey.split(',')
+      : []
+
+    if (donationIds.length === 0 || !user.id) return
+
+    if (!navigator.geolocation) {
+      toast.error('Location is unavailable. Allow location access in your browser to share your route.')
+      return
+    }
+
+    socketService.connect()
+    let latestPosition: { lat: number; lng: number } | null = null
+    let heartbeatId: number | null = null
+
+    const shareLatestPosition = () => {
+      const position = latestPosition
+      if (!position) return
+      donationIds.forEach((donationId) => {
+        socketService.emitVolunteerLocation({
+          volunteerId: user.id,
+          donationId,
+          lat: position.lat,
+          lng: position.lng,
+        })
+      })
+    }
+
+    const watchId = navigator.geolocation.watchPosition(
+      (position) => {
+        latestPosition = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        }
+        setIsSharingLocation(true)
+        shareLatestPosition()
+      },
+      (error) => {
+        console.error('Volunteer location sharing failed:', error)
+        setIsSharingLocation(false)
+        toast.error('Could not access your location. Allow location access to let the NGO track this delivery.')
+      },
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 60000 },
+    )
+
+    heartbeatId = window.setInterval(shareLatestPosition, 10000)
+
+    return () => {
+      navigator.geolocation.clearWatch(watchId)
+      if (heartbeatId !== null) window.clearInterval(heartbeatId)
+    }
+  }, [pickedUpDonationIdsKey, user.id])
 
   const handleToggleAvailability = async () => {
     setAvailabilityLoading(true)
@@ -722,6 +782,13 @@ export default function VolunteerDashboard() {
       </div>
 
       {/* Stats Row */}
+      {pickedUp > 0 && (
+        <p className={`text-sm ${isSharingLocation ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+          {isSharingLocation
+            ? 'Live location is being shared with the NGO. Keep this page open during delivery.'
+            : 'Allow browser location access so the NGO can track this delivery.'}
+        </p>
+      )}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard
           icon={<Zap className="w-5 h-5 text-yellow-400" />}

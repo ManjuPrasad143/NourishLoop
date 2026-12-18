@@ -44,6 +44,7 @@ export interface NearExpiryAlertEvent {
 
 class SocketService {
   private socket: Socket | null = null;
+  private socketToken: string | null = null;
   private reconnectAttempts = 0;
   private maxReconnectAttempts = 5;
 
@@ -63,12 +64,15 @@ class SocketService {
 
     const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
-    // Already connected - reuse existing socket
-    if (this.socket?.connected) {
+    // Reuse the current socket while it connects or reconnects.
+    if (this.socket && this.socketToken === token) {
+      if (!this.socket.connected) {
+        this.socket.connect();
+      }
       return;
     }
 
-    // Disconnect stale socket if any
+    // Replace a socket authenticated with an old token.
     if (this.socket) {
       this.socket.disconnect();
     }
@@ -83,6 +87,7 @@ class SocketService {
       reconnectionAttempts: this.maxReconnectAttempts,
       transports: ['websocket', 'polling'],
     });
+    this.socketToken = token;
 
     this.setupEventListeners();
   }
@@ -220,6 +225,7 @@ class SocketService {
    * Emit volunteer GPS location for a delivery
    */
   emitVolunteerLocation(data: { volunteerId: string; donationId: string; lat: number; lng: number }): void {
+    this.connect();
     if (!this.socket) return;
     this.socket.emit('volunteer.shareLocation', data);
   }
@@ -231,10 +237,12 @@ class SocketService {
     donationId: string,
     callback: (data: { volunteerId: string; donationId: string; lat: number; lng: number; timestamp: string }) => void,
   ): () => void {
+    this.connect();
     if (!this.socket) return () => { };
+    const socket = this.socket;
     const event = `volunteer.location.${donationId}`;
-    this.socket.on(event, callback);
-    return () => { if (this.socket) this.socket.off(event, callback); };
+    socket.on(event, callback);
+    return () => socket.off(event, callback);
   }
 
   /**
@@ -245,6 +253,7 @@ class SocketService {
       this.socket.disconnect();
       this.socket = null;
     }
+    this.socketToken = null;
   }
 
   /**
