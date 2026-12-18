@@ -1,16 +1,23 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import axios from 'axios'
-import { loginUser } from '../services/api'
+import { loginUser, warmUpApi } from '../services/api'
 import { Utensils, Check, ArrowRight, Heart, Users, Globe, MapPin, Sparkles } from 'lucide-react'
 
 export default function Login() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    void warmUpApi().catch((warmupError: unknown) => {
+      console.warn('API warm-up failed:', warmupError)
+    })
+  }, [])
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -25,11 +32,10 @@ export default function Login() {
       localStorage.setItem('user', JSON.stringify(data.user))
 
       // Route based on role.
-      // Use full navigation so App re-reads localStorage auth state immediately.
       if (data.user.role === 'ADMIN') {
-        window.location.replace('/admin-dashboard')
+        navigate('/admin-dashboard', { replace: true })
       } else {
-        window.location.replace('/dashboard')
+        navigate('/dashboard', { replace: true })
       }
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {

@@ -185,6 +185,16 @@ export class DonationsController {
     return this.donationsService.getVolunteerDeliveries(req.user.userId);
   }
 
+  @Get('volunteer-tasks')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Get claimed donations that do not yet have a volunteer',
+  })
+  async getAvailableVolunteerTasks(@Req() req: any) {
+    return this.donationsService.getAvailableVolunteerTasks(req.user.userId);
+  }
+
   @Get('mine')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
@@ -224,6 +234,14 @@ export class DonationsController {
       createDonationDto.imageUrls = imageUrls;
     }
     return this.donationsService.create(createDonationDto, req.user.userId);
+  }
+
+  @Patch(':id/assign-volunteer')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Assign the current volunteer to an unassigned task' })
+  async assignVolunteer(@Param('id') id: string, @Req() req: any) {
+    return this.donationsService.assignVolunteer(id, req.user.userId);
   }
 
   @Patch(':id/claim')

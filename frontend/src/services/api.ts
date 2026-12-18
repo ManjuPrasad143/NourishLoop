@@ -135,6 +135,10 @@ export const loginUser = async (email: string, password?: string) => {
   return response.data.data;
 };
 
+export const warmUpApi = async (): Promise<void> => {
+  await api.get('/health', { timeout: 90000 });
+};
+
 export const registerUser = async (data: FormData | Record<string, string>) => {
   let payload: FormData | Record<string, string>;
   const headers: Record<string, string> = {};
@@ -548,6 +552,22 @@ export const getMyDeliveries = async () => {
       ? res.data.data
       : [];
   return normalizeDonations(raw);
+};
+
+export const getAvailableVolunteerTasks = async (): Promise<Donation[]> => {
+  const res = await api.get('/donations/volunteer-tasks');
+  const raw = Array.isArray(res.data)
+    ? res.data
+    : Array.isArray(res.data?.data)
+      ? res.data.data
+      : [];
+  return normalizeDonations(raw);
+};
+
+export const acceptVolunteerTask = async (id: string): Promise<Donation> => {
+  const response = await api.patch(`/donations/${id}/assign-volunteer`);
+  const raw = response.data?.data || response.data;
+  return normalizeDonations([raw])[0];
 };
 
 // Feedback API

@@ -1,12 +1,18 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import axios from 'axios'
-import { registerUser, type UserRole } from '../services/api'
+import { registerUser, warmUpApi, type UserRole } from '../services/api'
 import { Store, Building2, Car, ArrowRight, AlertCircle, Upload, Utensils, Shield, Zap, BarChart3 } from 'lucide-react'
 
 export default function Register() {
     const { t } = useTranslation()
+    useEffect(() => {
+        void warmUpApi().catch((warmupError: unknown) => {
+            console.warn('API warm-up failed:', warmupError)
+        })
+    }, [])
+
     const [formData, setFormData] = useState({
         name: '',
         email: '',

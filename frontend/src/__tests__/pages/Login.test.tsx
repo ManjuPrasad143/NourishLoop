@@ -1,10 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, prefer-const, @typescript-eslint/no-unused-vars */
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import Login from '../../pages/Login'
 import { loginUser } from '../../services/api'
 
+const { navigateMock } = vi.hoisted(() => ({ navigateMock: vi.fn() }))
+
 vi.mock('react-router-dom', () => ({
-    useNavigate: () => vi.fn(),
+    useNavigate: () => navigateMock,
     Link: ({ to, children }: any) => <a href={to}>{children}</a>,
     BrowserRouter: ({ children }: any) => children,
     Routes: ({ children }: any) => children,
@@ -13,6 +15,7 @@ vi.mock('react-router-dom', () => ({
 
 vi.mock('../../services/api', () => ({
     loginUser: vi.fn(),
+    warmUpApi: vi.fn().mockResolvedValue(undefined),
 }))
 
 describe('Login - User Authentication', () => {
@@ -85,5 +88,26 @@ describe('Login - User Authentication', () => {
 
         expect(await screen.findByText('loginNetworkError')).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'signIn' })).toBeEnabled()
+    })
+
+    it('saves the session and navigates without a full page reload after login', async () => {
+        vi.mocked(loginUser).mockResolvedValueOnce({
+            token: 'login-token',
+            user: { id: 'user-1', role: 'VOLUNTEER' },
+        } as any)
+        render(<Login />)
+
+        fireEvent.change(screen.getByPlaceholderText('emailPlaceholder'), {
+            target: { value: 'volunteer@example.com' },
+        })
+        fireEvent.change(screen.getByPlaceholderText('passwordPlaceholder'), {
+            target: { value: 'password123' },
+        })
+        fireEvent.submit(screen.getByRole('button', { name: 'signIn' }).closest('form')!)
+
+        await waitFor(() => {
+            expect(localStorage.getItem('token')).toBe('login-token')
+            expect(navigateMock).toHaveBeenCalledWith('/dashboard', { replace: true })
+        })
     })
 })

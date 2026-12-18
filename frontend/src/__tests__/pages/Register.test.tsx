@@ -13,6 +13,7 @@ vi.mock('react-router-dom', () => ({
 
 vi.mock('../../services/api', () => ({
     registerUser: vi.fn(),
+    warmUpApi: vi.fn().mockResolvedValue(undefined),
 }))
 
 describe('Register - User Onboarding', () => {

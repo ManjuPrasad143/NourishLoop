@@ -1,5 +1,7 @@
-const { apiPost } = vi.hoisted(() => ({
+const { apiPost, apiGet, apiPatch } = vi.hoisted(() => ({
   apiPost: vi.fn(),
+  apiGet: vi.fn(),
+  apiPatch: vi.fn(),
 }))
 
 vi.unmock('../../services/api')
@@ -8,9 +10,9 @@ vi.mock('axios', () => ({
   default: {
     create: () => ({
       post: apiPost,
-      get: vi.fn(),
+      get: apiGet,
       put: vi.fn(),
-      patch: vi.fn(),
+      patch: apiPatch,
       delete: vi.fn(),
       interceptors: {
         request: { use: vi.fn() },
@@ -21,12 +23,16 @@ vi.mock('axios', () => ({
   },
 }))
 
-import { registerUser } from '../../services/api'
+import { acceptVolunteerTask, registerUser, warmUpApi } from '../../services/api'
 
 describe('registerUser', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     apiPost.mockResolvedValue({ data: { data: { token: 'token' } } })
+    apiGet.mockResolvedValue({ data: { status: 'OK' } })
+    apiPatch.mockResolvedValue({
+      data: { id: 'donation-1', status: 'CLAIMED', volunteerId: 'volunteer-1' },
+    })
   })
 
   it('preserves FormData for certificate uploads and allows the browser to add its boundary', async () => {
@@ -41,5 +47,18 @@ describe('registerUser', () => {
       timeout: 90000,
     })
     expect(formData.get('role')).toBe('NGO')
+  })
+
+  it('warms the API with its health endpoint', async () => {
+    await warmUpApi()
+
+    expect(apiGet).toHaveBeenCalledWith('/health', { timeout: 90000 })
+  })
+
+  it('accepts a volunteer task through the assignment endpoint', async () => {
+    const donation = await acceptVolunteerTask('donation-1')
+
+    expect(apiPatch).toHaveBeenCalledWith('/donations/donation-1/assign-volunteer')
+    expect(donation.volunteerId).toBe('volunteer-1')
   })
 })

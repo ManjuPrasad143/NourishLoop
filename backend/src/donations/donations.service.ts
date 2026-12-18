@@ -7,7 +7,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In, LessThanOrEqual } from 'typeorm';
+import { Repository, In, IsNull, LessThanOrEqual, MoreThan } from 'typeorm';
 import { Cron } from '@nestjs/schedule';
 import { CreateDonationDto, ClaimDonationDto } from './dto/donations.dto';
 import { Donation, DonationStatus } from './entities/donation.entity';
@@ -560,6 +560,7 @@ export class DonationsService {
       async (transactionalEntityManager) => {
         const donation = await transactionalEntityManager.findOne(Donation, {
           where: { id },
+          lock: { mode: 'pessimistic_write' },
         });
 
         if (!donation) {
@@ -859,6 +860,108 @@ export class DonationsService {
         donation.status,
       ),
     );
+  }
+
+  async getAvailableVolunteerTasks(userId: string) {
+    const user = await this.usersRepository.findOne({
+      where: { id: userId },
+      select: ['id', 'role'],
+    });
+    if (!user || user.role !== UserRole.VOLUNTEER) {
+      throw new ForbiddenException(
+        'Only volunteers can view available delivery tasks',
+      );
+    }
+
+    return this.donationsRepository.find({
+      where: {
+        status: DonationStatus.CLAIMED,
+        volunteerId: IsNull(),
+        expiryTime: MoreThan(new Date()),
+      },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  async assignVolunteer(id: string, userId: string) {
+    const result = await this.donationsRepository.manager.transaction(
+      async (transactionalEntityManager) => {
+        const donation = await transactionalEntityManager.findOne(Donation, {
+          where: { id },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!donation) {
+          throw new NotFoundException('Donation not found');
+        }
+
+        const volunteer = await transactionalEntityManager.findOne(User, {
+          where: { id: userId },
+        });
+        if (!volunteer || volunteer.role !== UserRole.VOLUNTEER) {
+          throw new ForbiddenException('Only volunteers can accept tasks');
+        }
+        if (!volunteer.isAvailable) {
+          throw new BadRequestException(
+            'Set your volunteer availability to available before accepting a task',
+          );
+        }
+        if (donation.status !== DonationStatus.CLAIMED) {
+          throw new BadRequestException(
+            'Only claimed donations can be accepted as delivery tasks',
+          );
+        }
+        if (
+          donation.expiryTime &&
+          new Date(donation.expiryTime) <= new Date()
+        ) {
+          throw new BadRequestException(
+            'This donation has expired and can no longer be accepted.',
+          );
+        }
+        if (donation.volunteerId && donation.volunteerId !== userId) {
+          throw new BadRequestException(
+            'This delivery task has already been assigned',
+          );
+        }
+
+        const newlyAssigned = !donation.volunteerId;
+        if (newlyAssigned) {
+          donation.volunteerId = userId;
+          await transactionalEntityManager.save(donation);
+        }
+
+        const ngo = donation.claimedById
+          ? await transactionalEntityManager.findOne(User, {
+              where: { id: donation.claimedById },
+            })
+          : null;
+
+        return {
+          donation,
+          volunteer,
+          ngo,
+          newlyAssigned,
+        };
+      },
+    );
+
+    if (result.newlyAssigned) {
+      this.eventsGateway.emitVolunteerAssigned({
+        volunteerId: result.volunteer.id,
+        donationId: result.donation.id,
+        donationName: result.donation.name,
+        donorAddress: result.donation.address || 'See donation details',
+        ngoName: result.ngo?.organizationName || result.ngo?.name || 'NGO',
+      });
+      this.eventsGateway.emitNotification({
+        title: '🚗 Pickup Assignment',
+        message: `You've accepted "${result.donation.name}". Check your dashboard!`,
+        type: 'pickup_assigned',
+        targetUserIds: [result.volunteer.id],
+      });
+    }
+
+    return result.donation;
   }
 
   async getLeaderboard(scope: string = 'all', role?: string) {

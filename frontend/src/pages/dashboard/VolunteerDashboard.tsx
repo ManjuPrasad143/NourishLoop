@@ -2,6 +2,8 @@ import { useEffect, useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   getMyDeliveries,
+  getAvailableVolunteerTasks,
+  acceptVolunteerTask,
   updateDonationStatus,
   markAsDelivered,
   getUserProfile,
@@ -215,14 +217,18 @@ function TaskCard({
   processingId,
   onPickup,
   onDelivery,
+  onAssign,
   onView,
+  isAvailable,
   t,
 }: {
   donation: Donation
   processingId: string | null
   onPickup: (id: string) => void
   onDelivery: (id: string) => void
+  onAssign: (id: string) => void
   onView: (d: Donation) => void
+  isAvailable: boolean
   t: (key: string) => string
 }) {
   const timeLeft = getTimeRemaining(donation.expiryTime)
@@ -298,7 +304,18 @@ function TaskCard({
             <Navigation className="w-3 h-3" /> {t('directions')}
           </button>
 
-          {donation.status === 'CLAIMED' && (
+          {donation.status === 'CLAIMED' && !donation.volunteerId && (
+            <button
+              onClick={() => onAssign(donation.id)}
+              disabled={isProcessing || !isAvailable}
+              className="px-3 py-1.5 rounded-md text-xs font-medium bg-purple-600 hover:bg-purple-500 disabled:opacity-50 disabled:cursor-not-allowed text-white transition-colors"
+              title={!isAvailable ? t('setAvailableToAccept') : undefined}
+            >
+              {isProcessing ? '…' : isAvailable ? t('acceptTask') : t('setAvailableToAccept')}
+            </button>
+          )}
+
+          {donation.status === 'CLAIMED' && donation.volunteerId && (
             <button
               onClick={() => onPickup(donation.id)}
               disabled={isProcessing}
@@ -385,16 +402,20 @@ function DetailModal({
   donation,
   processingId,
   canManageDelivery,
+  canAcceptTask,
   onPickup,
   onDelivery,
+  onAssign,
   onClose,
   t,
 }: {
   donation: Donation
   processingId: string | null
   canManageDelivery: boolean
+  canAcceptTask: boolean
   onPickup: (id: string) => void
   onDelivery: (id: string) => void
+  onAssign: (id: string) => void
   onClose: () => void
   t: (key: string) => string
 }) {
@@ -510,6 +531,15 @@ function DetailModal({
 
           {/* Action buttons */}
           <div className="flex gap-3 pt-1">
+            {canAcceptTask && donation.status === 'CLAIMED' && (
+              <button
+                onClick={() => { onAssign(donation.id); onClose() }}
+                disabled={isProcessing}
+                className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-purple-600 hover:bg-purple-500 text-white rounded-lg font-medium transition-colors"
+              >
+                {isProcessing ? t('processing') : t('acceptTask')}
+              </button>
+            )}
             {canManageDelivery && donation.status === 'CLAIMED' && (
               <button
                 onClick={() => { onPickup(donation.id); onClose() }}
@@ -554,7 +584,11 @@ export default function VolunteerDashboard() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const all = await getMyDeliveries()
+      const [assigned, available] = await Promise.all([
+        getMyDeliveries(),
+        getAvailableVolunteerTasks(),
+      ])
+      const all = [...assigned, ...available]
       setDonations(all.filter((d: Donation) =>
         d.status === 'CLAIMED' || d.status === 'PICKED_UP'
       ))
@@ -634,6 +668,20 @@ export default function VolunteerDashboard() {
     } catch (error: unknown) {
       const err = error as { message?: string };
       toast.error(err.message || t('pickupFailed'))
+    } finally {
+      setProcessingId(null)
+    }
+  }
+
+  const handleAcceptTask = async (id: string) => {
+    setProcessingId(id)
+    try {
+      await acceptVolunteerTask(id)
+      toast.success(t('taskAccepted'))
+      await load()
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string } }; message?: string }
+      toast.error(err.response?.data?.message || err.message || t('taskAcceptFailed'))
     } finally {
       setProcessingId(null)
     }
@@ -791,7 +839,9 @@ export default function VolunteerDashboard() {
                     processingId={processingId}
                     onPickup={handleConfirmPickup}
                     onDelivery={handleConfirmDelivery}
+                    onAssign={handleAcceptTask}
                     onView={d => setSelectedDonation(d)}
+                    isAvailable={profile?.isAvailable ?? false}
                     t={t}
                   />
                 ))}
@@ -808,9 +858,14 @@ export default function VolunteerDashboard() {
         <DetailModal
           donation={selectedDonation}
           processingId={processingId}
-          canManageDelivery={user.role?.toLowerCase() === 'volunteer'}
+          canManageDelivery={
+            user.role?.toLowerCase() === 'volunteer' &&
+            selectedDonation.volunteerId === user.id
+          }
+          canAcceptTask={!selectedDonation.volunteerId && (profile?.isAvailable ?? false)}
           onPickup={handleConfirmPickup}
           onDelivery={handleConfirmDelivery}
+          onAssign={handleAcceptTask}
           onClose={() => setSelectedDonation(null)}
           t={t}
         />

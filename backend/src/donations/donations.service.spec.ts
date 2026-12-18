@@ -381,6 +381,109 @@ describe('DonationsService Unit Tests', () => {
     });
   });
 
+  describe('volunteer task assignment', () => {
+    it('returns unassigned, unexpired claimed tasks only to volunteers', async () => {
+      mockUserRepo.findOne.mockResolvedValueOnce({
+        id: 'vol1',
+        role: UserRole.VOLUNTEER,
+      });
+      mockDonationRepo.find.mockResolvedValueOnce([{ id: 'd1' }]);
+
+      const tasks = await service.getAvailableVolunteerTasks('vol1');
+
+      expect(mockDonationRepo.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            status: DonationStatus.CLAIMED,
+            volunteerId: expect.anything(),
+            expiryTime: expect.anything(),
+          }),
+        }),
+      );
+      expect(tasks).toEqual([{ id: 'd1' }]);
+    });
+
+    it('assigns a task and notifies the volunteer after the transaction', async () => {
+      const donation = {
+        id: 'd1',
+        name: 'Fresh meals',
+        status: DonationStatus.CLAIMED,
+        claimedById: 'ngo1',
+        volunteerId: null,
+        expiryTime: new Date(Date.now() + 60_000),
+        address: 'Market Street',
+      };
+      const volunteer = {
+        id: 'vol1',
+        role: UserRole.VOLUNTEER,
+        isAvailable: true,
+      };
+      const ngo = { id: 'ngo1', name: 'Food Bank' };
+      mockEntityManager.findOne
+        .mockResolvedValueOnce(donation)
+        .mockResolvedValueOnce(volunteer)
+        .mockResolvedValueOnce(ngo);
+      mockEntityManager.save.mockImplementation((entity) =>
+        Promise.resolve(entity),
+      );
+
+      const result = await service.assignVolunteer('d1', 'vol1');
+
+      expect(result.volunteerId).toBe('vol1');
+      expect(mockEntityManager.findOne).toHaveBeenCalledWith(
+        Donation,
+        expect.objectContaining({
+          where: { id: 'd1' },
+          lock: { mode: 'pessimistic_write' },
+        }),
+      );
+      expect(mockEventsGateway.emitVolunteerAssigned).toHaveBeenCalledWith(
+        expect.objectContaining({ volunteerId: 'vol1', donationId: 'd1' }),
+      );
+    });
+
+    it('does not assign a task to an unavailable volunteer', async () => {
+      const donation = {
+        id: 'd1',
+        status: DonationStatus.CLAIMED,
+        volunteerId: null,
+        expiryTime: new Date(Date.now() + 60_000),
+      };
+      mockEntityManager.findOne
+        .mockResolvedValueOnce(donation)
+        .mockResolvedValueOnce({
+          id: 'vol1',
+          role: UserRole.VOLUNTEER,
+          isAvailable: false,
+        });
+
+      await expect(service.assignVolunteer('d1', 'vol1')).rejects.toThrow(
+        /availability/,
+      );
+      expect(mockEntityManager.save).not.toHaveBeenCalled();
+    });
+
+    it('does not let a second volunteer take an assigned task', async () => {
+      mockEntityManager.findOne
+        .mockResolvedValueOnce({
+          id: 'd1',
+          status: DonationStatus.CLAIMED,
+          volunteerId: 'vol2',
+          expiryTime: new Date(Date.now() + 60_000),
+        })
+        .mockResolvedValueOnce({
+          id: 'vol1',
+          role: UserRole.VOLUNTEER,
+          isAvailable: true,
+        });
+
+      await expect(service.assignVolunteer('d1', 'vol1')).rejects.toThrow(
+        /already been assigned/,
+      );
+      expect(mockEntityManager.save).not.toHaveBeenCalled();
+    });
+  });
+
   // --- TEST SUITE 4: GEOSPATIAL DISCOVERY ---
   describe('findAll (Discovery)', () => {
     it('should use QueryBuilder (Haversine) when lat/lon are provided', async () => {
